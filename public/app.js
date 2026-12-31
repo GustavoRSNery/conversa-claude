@@ -125,6 +125,10 @@ api.aoTexto(pedaco => {
   bruto += pedaco; bolha.innerHTML = md(bruto); rolar();
   if (cfg.falar) { pendente += pedaco; separarFrases(false); }
 });
+function mostrarModelo(id) { // claude-opus-5-6 vira "Opus 5.6"
+  const m = /^(?:claude-)?([a-z]+)(?:-(\d+)(?:-(\d{1,2})(?!\d))?)?/.exec(id || '');
+  $('#modeloAtual').textContent = m ? m[1][0].toUpperCase() + m[1].slice(1) + (m[2] ? ` ${m[2]}${m[3] ? '.' + m[3] : ''}` : '') : '';
+}
 api.aoFim(({ erro, sessao }) => {
   ferramentas?.remove(); ferramentas = null;
   if (bolha) bolha.classList.remove('digitando');
@@ -264,7 +268,7 @@ function preencher() {
   document.querySelectorAll('input[name=modo]').forEach(r => { r.checked = r.value === cfg.modo; });
   $('#atalho').value = cfg.atalho; $('#envioAutomatico').checked = cfg.envioAutomatico; $('#falar').checked = cfg.falar;
   $('#voz').value = cfg.voz; $('#velocidade').value = cfg.velocidade; $('#velValor').textContent = String(cfg.velocidade).replace('.', ',') + '×';
-  $('#projeto').value = cfg.projeto; $('#vocabulario').value = cfg.vocabulario || ''; $('#modelo').value = cfg.modelo; $('#permissoes').value = (['perguntar', 'auto', 'leitura'].includes(cfg.permissoes) ? cfg.permissoes : 'perguntar'); $('#herdar').value = cfg.herdar;
+  $('#projeto').value = cfg.projeto; $('#vocabulario').value = cfg.vocabulario || ''; $('#modelo').value = cfg.modelo; mostrarModelo(cfg.modelo); $('#permissoes').value = (['perguntar', 'auto', 'leitura'].includes(cfg.permissoes) ? cfg.permissoes : 'perguntar'); $('#herdar').value = cfg.herdar;
   $('#sessao').textContent = cfg.sessao || 'nova'; $('#kbdAtalho').textContent = cfg.atalho || 'nenhum';
 }
 async function salvar(parcial) { cfg = await api.gravarConfig(parcial); preencher(); if (estado === 'pronto') mudar('pronto'); }
@@ -279,7 +283,8 @@ $('#projeto').onchange = e => novaConversa(e.target.value.trim()); // cada conve
 $('#escolherPasta').onclick = async () => { const p = await api.escolherPasta(); if (p) novaConversa(p); };
 $('#vocabulario').onchange = e => salvar({ vocabulario: e.target.value.trim() });
 $('#permissoes').onchange = e => salvar({ permissoes: e.target.value });
-$('#modelo').onchange = e => salvar({ modelo: e.target.value });
+$('#modelo').onchange = async e => { await salvar({ modelo: e.target.value }); mostrarModelo(e.target.value); };
+api.aoModelo(mostrarModelo); // o modelo que o Claude Code confirmou ao responder
 $('#herdar').onchange = e => salvar({ herdar: e.target.value.trim() });
 $('#testarVoz').onclick = () => { calar(); falarFrase('Olá! É assim que eu vou ler as minhas respostas para você.'); };
 api.aoAviso(avisar);

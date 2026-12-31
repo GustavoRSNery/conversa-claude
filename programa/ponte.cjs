@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('conversa', {
   aoMensagem: ouvir('claude:mensagem'),
   aoFerramenta: ouvir('claude:ferramenta'),
   aoFim: ouvir('claude:fim'),
+  aoModelo: ouvir('claude:modelo'),
   aoAtalho: ouvir('atalho'),
   aoAviso: ouvir('aviso'),
   aoPermissao: ouvir('permissao'),

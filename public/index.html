@@ -23,7 +23,7 @@
   </nav>
   <section class="palco">
     <header class="topo">
-      <div class="marca"><button class="icone" id="mostrarLista" title="Conversas" aria-label="Mostrar conversas"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button><span class="ponto"></span>Conversa <small id="pastaAtual">com o Claude</small></div>
+      <div class="marca"><button class="icone" id="mostrarLista" title="Conversas" aria-label="Mostrar conversas"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button><span class="ponto"></span>Conversa <small id="pastaAtual">com o Claude</small> <small id="modeloAtual" title="Modelo em uso (troque em Ajustes)"></small></div>
       <button class="icone" id="abrirAjustes" title="Ajustes" aria-label="Ajustes">
         <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.3 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6Z"/></svg>
       </button>
@@ -103,7 +103,7 @@
     <span class="linha"><input id="projeto"><button class="pilula" id="escolherPasta" type="button">Escolher</button></span>
   </label>
   <label class="campo">Modelo
-    <select id="modelo"><option value="">Padrão do Claude Code</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku (mais rápido)</option></select>
+    <select id="modelo"><option value="claude-opus-5-6">Opus 5.6</option><option value="opus">Opus (sempre o mais novo)</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku (mais rápido)</option><option value="">O mesmo em que a conversa começou</option></select>
   </label>
   <label class="campo">Herdar contexto da sessão <small>(ID de uma conversa do Claude Code; ela não é alterada)</small><input id="herdar" placeholder="opcional"></label>
   <div class="sessao">Conversa atual: <code id="sessao">nova</code></div>

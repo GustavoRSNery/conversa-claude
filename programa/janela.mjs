@@ -20,7 +20,7 @@ const PY = path.join(os.homedir(), '.claude', 'voz', 'venv', 'Scripts', 'python.
 const CFG = path.join(app.getPath('userData'), 'config.json');
 const PADRAO = {
   modo: 'segurar', atalho: 'F9', voz: 'pt-BR-ThalitaMultilingualNeural', velocidade: 1.1, falar: true,
-  projeto: os.homedir(), modelo: '', vocabulario: 'Claude, Claude Code', sessao: '', herdar: '', envioAutomatico: true, conversas: [], permissoes: 'perguntar',
+  projeto: os.homedir(), modelo: 'claude-opus-5-6', vocabulario: 'Claude, Claude Code', sessao: '', herdar: '', envioAutomatico: true, conversas: [], permissoes: 'perguntar',
 };
 const PROMPT_VOZ = [
   'Esta conversa acontece por VOZ: o usuário fala (transcrito pelo Whisper, pode ter erros de reconhecimento) e a sua resposta é lida em voz alta.',
@@ -132,6 +132,7 @@ function perguntar(texto) {
     '--permission-prompt-tool', 'mcp__conversa__aprovar');
   if (c.sessao) args.push('--resume', c.sessao);
   else if (c.herdar) args.push('--resume', c.herdar, '--fork-session'); // herda o contexto de outra conversa sem mexer nela
+  // sem --model, uma conversa retomada continua no modelo em que começou
   if (c.modelo) args.push('--model', c.modelo);
   const cwd = fs.existsSync(c.projeto) ? c.projeto : os.homedir();
   const p = claude = spawn(claudeExe(), args, { cwd, windowsHide: true, env: { ...process.env, CONVERSA_CLAUDE: '1' }, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -145,6 +146,7 @@ function perguntar(texto) {
       if (e.type === 'stream_event' && e.event?.type === 'content_block_delta' && e.event.delta?.type === 'text_delta') enviar('claude:texto', e.event.delta.text);
       else if (e.type === 'stream_event' && e.event?.type === 'content_block_start' && e.event.content_block?.type === 'tool_use') enviar('claude:ferramenta', e.event.content_block.name);
       else if (e.type === 'stream_event' && e.event?.type === 'message_start') enviar('claude:mensagem', null);
+      else if (e.type === 'system' && e.subtype === 'init') enviar('claude:modelo', e.model);
       else if (e.type === 'result') {
         if (e.session_id) { const atual = ler(); gravar({ ...atual, sessao: e.session_id, conversas: conversas.registrar(atual.conversas, { id: e.session_id, projeto: cwd }) }); enviar('conversas:mudou', null); }
         enviar('claude:fim', { erro: e.is_error ? (e.result || 'erro') : null, sessao: e.session_id, custo: e.total_cost_usd });

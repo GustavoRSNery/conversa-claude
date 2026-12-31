@@ -1,0 +1,15 @@
+{
+  "name": "conversa-claude",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Conversa: fale com o Claude Code por voz (Whisper local na GPU) e ouça a resposta (Thalita)",
+  "main": "programa/janela.mjs",
+  "scripts": {
+    "programa": "electron .",
+    "exe": "node montagem/montar.mjs"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

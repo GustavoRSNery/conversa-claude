@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src http://127.0.0.1:*; media-src blob:; img-src 'self' data:; style-src 'self'; script-src 'self'">
+<title>Conversa</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="app">
+  <section class="palco">
+    <header class="topo">
+      <div class="marca"><span class="ponto"></span>Conversa <small>com o Claude</small></div>
+      <button class="icone" id="abrirAjustes" title="Ajustes" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.3 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6Z"/></svg>
+      </button>
+    </header>
+
+    <div class="orbe-area">
+      <canvas id="orbe" width="560" height="560" aria-hidden="true"></canvas>
+      <button id="microfone" class="microfone" aria-label="Falar">
+        <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2Z"/></svg>
+      </button>
+    </div>
+
+    <div class="estado">
+      <div id="estadoTitulo" class="estado-titulo">Preparando</div>
+      <div id="estadoDica" class="estado-dica">Carregando o Whisper na placa de vídeo...</div>
+    </div>
+
+    <div class="acoes">
+      <button id="pararTudo" class="pilula" hidden>Parar</button>
+      <button id="calar" class="pilula" hidden>Calar a voz</button>
+    </div>
+  </section>
+
+  <section class="conversa">
+    <div id="vazio" class="vazio">
+      <h2>Fale comigo</h2>
+      <p>Segure <kbd>Espaço</kbd> ou o botão do microfone e fale. Ao soltar, o Whisper transcreve no seu computador, eu respondo e a Thalita lê em voz alta.</p>
+      <p class="fraco">Atalho de qualquer janela: <kbd id="kbdAtalho">F9</kbd> (toque para começar e para terminar).</p>
+    </div>
+    <div id="mensagens" class="mensagens" aria-live="polite"></div>
+    <form id="formulario" class="digitar">
+      <textarea id="texto" rows="1" placeholder="Ou digite aqui e aperte Enter..."></textarea>
+      <button class="enviar" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M3 20.5 21 12 3 3.5v6.6l12 1.9-12 1.9v6.6Z"/></svg></button>
+    </form>
+  </section>
+</div>
+
+<aside id="ajustes" class="ajustes" aria-hidden="true">
+  <div class="ajustes-topo"><h3>Ajustes</h3><button class="icone" id="fecharAjustes" aria-label="Fechar">✕</button></div>
+
+  <h4>Microfone</h4>
+  <label class="opcao"><input type="radio" name="modo" value="segurar"> <span><b>Segurar para falar</b><br><small>Grava enquanto segura o Espaço ou o botão</small></span></label>
+  <label class="opcao"><input type="radio" name="modo" value="tocar"> <span><b>Tocar para começar e parar</b><br><small>Um toque começa, outro termina</small></span></label>
+  <label class="campo">Atalho de qualquer janela <input id="atalho" placeholder="F9"></label>
+  <label class="campo">Palavras que o Whisper deve reconhecer <small>(nomes próprios, siglas; separados por vírgula)</small><input id="vocabulario" placeholder="Ex.: nomes de clientes, siglas do projeto"></label>
+  <label class="chave"><input type="checkbox" id="envioAutomatico"> Enviar assim que transcrever <small>(desligado: o texto vai para a caixa, para você revisar)</small></label>
+
+  <h4>Voz da resposta</h4>
+  <label class="chave"><input type="checkbox" id="falar"> Ler as respostas em voz alta</label>
+  <label class="campo">Voz
+    <select id="voz">
+      <optgroup label="Microsoft, na nuvem (o texto da resposta vai para a Microsoft)">
+        <option value="pt-BR-ThalitaMultilingualNeural">Thalita (multilíngue)</option>
+        <option value="pt-BR-ThalitaNeural">Thalita</option>
+        <option value="pt-BR-FranciscaNeural">Francisca</option>
+        <option value="pt-BR-AntonioNeural">Antonio</option>
+      </optgroup>
+      <optgroup label="Kokoro, no seu computador">
+        <option value="pf_dora">Dora</option>
+        <option value="pm_alex">Alex</option>
+        <option value="pm_santa">Santa</option>
+      </optgroup>
+    </select>
+  </label>
+  <label class="campo">Velocidade <span id="velValor">1,1×</span><input type="range" id="velocidade" min="0.8" max="1.6" step="0.05"></label>
+  <button class="pilula" id="testarVoz" type="button">Ouvir um teste</button>
+
+  <h4>Claude</h4>
+  <label class="campo">Pasta do projeto
+    <span class="linha"><input id="projeto"><button class="pilula" id="escolherPasta" type="button">Escolher</button></span>
+  </label>
+  <label class="campo">Modelo
+    <select id="modelo"><option value="">Padrão do Claude Code</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku (mais rápido)</option></select>
+  </label>
+  <label class="campo">Herdar contexto da sessão <small>(ID de uma conversa do Claude Code; ela não é alterada)</small><input id="herdar" placeholder="opcional"></label>
+  <div class="sessao">Conversa atual: <code id="sessao">nova</code></div>
+  <button class="pilula perigo" id="novaConversa" type="button">Começar conversa nova</button>
+</aside>
+<div id="aviso" class="aviso" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

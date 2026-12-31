@@ -9,9 +9,21 @@
 </head>
 <body>
 <div class="app">
+  <nav class="lista" aria-label="Conversas">
+    <div class="lista-topo">
+      <b>Conversas</b>
+      <button class="icone" id="recolherLista" title="Recolher" aria-label="Recolher a lista">
+        <svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
+      </button>
+    </div>
+    <button class="nova" id="novaAqui"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>Nova conversa</button>
+    <button class="nova fraca" id="novaEmPasta"><svg viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2Z"/></svg>Nova em outra pasta...</button>
+    <input id="busca" class="busca" placeholder="Buscar conversa">
+    <div id="grupos" class="grupos"></div>
+  </nav>
   <section class="palco">
     <header class="topo">
-      <div class="marca"><span class="ponto"></span>Conversa <small>com o Claude</small></div>
+      <div class="marca"><button class="icone" id="mostrarLista" title="Conversas" aria-label="Mostrar conversas"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button><span class="ponto"></span>Conversa <small id="pastaAtual">com o Claude</small></div>
       <button class="icone" id="abrirAjustes" title="Ajustes" aria-label="Ajustes">
         <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.3 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6Z"/></svg>
       </button>
@@ -88,7 +100,6 @@
   </label>
   <label class="campo">Herdar contexto da sessão <small>(ID de uma conversa do Claude Code; ela não é alterada)</small><input id="herdar" placeholder="opcional"></label>
   <div class="sessao">Conversa atual: <code id="sessao">nova</code></div>
-  <button class="pilula perigo" id="novaConversa" type="button">Começar conversa nova</button>
 </aside>
 <div id="aviso" class="aviso" role="status"></div>
 <script type="module" src="app.js"></script>

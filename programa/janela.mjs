@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import * as conversas from './conversas.mjs';
 
 app.setPath('userData', path.join(app.getPath('appData'), 'ConversaClaude'));
 app.setAppUserModelId('conversa.claude');
@@ -18,14 +19,16 @@ const PY = path.join(os.homedir(), '.claude', 'voz', 'venv', 'Scripts', 'python.
 const CFG = path.join(app.getPath('userData'), 'config.json');
 const PADRAO = {
   modo: 'segurar', atalho: 'F9', voz: 'pt-BR-ThalitaMultilingualNeural', velocidade: 1.1, falar: true,
-  projeto: os.homedir(), modelo: '', vocabulario: 'Claude, Claude Code', sessao: '', herdar: '', envioAutomatico: true,
+  projeto: os.homedir(), modelo: '', vocabulario: 'Claude, Claude Code', sessao: '', herdar: '', envioAutomatico: true, conversas: [],
 };
 const PROMPT_VOZ = [
   'Esta conversa acontece por VOZ: o usuário fala (transcrito pelo Whisper, pode ter erros de reconhecimento) e a sua resposta é lida em voz alta.',
   'Responda em português do Brasil, de forma direta e falada: frases curtas, sem tabelas, sem blocos de código e sem listas longas, a menos que peçam.',
   'Nunca use travessão nem meia-risca; use hífen. Se a transcrição parecer estranha, interprete pelo contexto ou pergunte.',
+  'Neste app você só pode ler arquivos e pesquisar na web. Se o usuário pedir para criar, editar, rodar comandos ou enviar algo, diga que isso precisa ser feito no terminal do Claude Code.',
 ].join(' ');
 
+const FERRAMENTAS = ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
 let janela = null, motor = null, claude = null, porta = 0;
 const token = randomBytes(24).toString('hex');
 
@@ -63,8 +66,21 @@ async function iniciar() {
   ipcMain.handle('claude:enviar', (_, texto) => perguntar(texto));
   ipcMain.handle('claude:parar', () => { claude?.kill(); claude = null; });
   ipcMain.handle('conversa:nova', () => { const c = { ...ler(), sessao: '' }; gravar(c); return c; });
+  ipcMain.handle('conversa:historico', () => { const c = ler(); return c.sessao ? conversas.mensagens(c.projeto, c.sessao) : []; });
+  ipcMain.handle('conversas:listar', () => conversas.listar(ler().conversas));
+  ipcMain.handle('conversas:abrir', (_, id) => {
+    claude?.kill(); claude = null;
+    const c = ler(), item = c.conversas.find(x => x.id === id);
+    if (!item) return null;
+    const nova = { ...c, sessao: id, projeto: item.projeto }; gravar(nova);
+    return { config: nova, mensagens: conversas.mensagens(item.projeto, id) };
+  });
+  ipcMain.handle('conversas:renomear', (_, id, titulo) => { const c = ler(); const x = c.conversas.find(i => i.id === id); if (x && titulo.trim()) x.titulo = titulo.trim().slice(0, 120); gravar(c); return conversas.listar(c.conversas); });
+  ipcMain.handle('conversas:tirar', (_, id) => { const c = ler(); c.conversas = c.conversas.filter(i => i.id !== id); if (c.sessao === id) c.sessao = ''; gravar(c); return conversas.listar(c.conversas); });
   ipcMain.handle('pasta:escolher', async () => (await dialog.showOpenDialog(janela, { properties: ['openDirectory'] })).filePaths[0] || '');
 
+  const inicial = ler();
+  if (inicial.sessao && !inicial.conversas.some(x => x.id === inicial.sessao)) gravar({ ...inicial, conversas: conversas.registrar(inicial.conversas, { id: inicial.sessao, projeto: inicial.projeto }) });
   abrir();
   registrarAtalho(ler().atalho);
 }
@@ -94,7 +110,11 @@ function perguntar(texto) {
   claude?.kill();
   const c = ler();
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-    '--append-system-prompt', PROMPT_VOZ, '--allowedTools', 'Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
+    '--append-system-prompt', PROMPT_VOZ,
+    // modo -p não tem como mostrar pedido de permissão: o Claude só recebe ferramentas de leitura, liberadas
+    '--tools', ...FERRAMENTAS, '--allowedTools', ...FERRAMENTAS,
+    // sem conectores (e-mail, Teams, agenda): por voz, nada sai em nome do usuário
+    '--strict-mcp-config', '--settings', JSON.stringify({ disableClaudeAiConnectors: true })];
   if (c.sessao) args.push('--resume', c.sessao);
   else if (c.herdar) args.push('--resume', c.herdar, '--fork-session'); // herda o contexto de outra conversa sem mexer nela
   if (c.modelo) args.push('--model', c.modelo);
@@ -111,7 +131,7 @@ function perguntar(texto) {
       else if (e.type === 'stream_event' && e.event?.type === 'content_block_start' && e.event.content_block?.type === 'tool_use') enviar('claude:ferramenta', e.event.content_block.name);
       else if (e.type === 'stream_event' && e.event?.type === 'message_start') enviar('claude:mensagem', null);
       else if (e.type === 'result') {
-        if (e.session_id) gravar({ ...ler(), sessao: e.session_id });
+        if (e.session_id) { const atual = ler(); gravar({ ...atual, sessao: e.session_id, conversas: conversas.registrar(atual.conversas, { id: e.session_id, projeto: cwd }) }); enviar('conversas:mudou', null); }
         enviar('claude:fim', { erro: e.is_error ? (e.result || 'erro') : null, sessao: e.session_id, custo: e.total_cost_usd });
       }
     }
@@ -121,3 +141,4 @@ function perguntar(texto) {
   p.on('error', e => enviar('claude:fim', { erro: e.message }));
   return true;
 }
+

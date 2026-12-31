@@ -275,12 +275,107 @@ $('#falar').onchange = e => { if (!e.target.checked) calar(); salvar({ falar: e.
 $('#voz').onchange = e => salvar({ voz: e.target.value });
 $('#velocidade').oninput = e => { $('#velValor').textContent = String(e.target.value).replace('.', ',') + '×'; };
 $('#velocidade').onchange = e => salvar({ velocidade: Number(e.target.value) });
-$('#projeto').onchange = e => salvar({ projeto: e.target.value.trim() });
-$('#escolherPasta').onclick = async () => { const p = await api.escolherPasta(); if (p) salvar({ projeto: p }); };
+$('#projeto').onchange = e => novaConversa(e.target.value.trim()); // cada conversa pertence a uma pasta
+$('#escolherPasta').onclick = async () => { const p = await api.escolherPasta(); if (p) novaConversa(p); };
 $('#vocabulario').onchange = e => salvar({ vocabulario: e.target.value.trim() });
 $('#modelo').onchange = e => salvar({ modelo: e.target.value });
 $('#herdar').onchange = e => salvar({ herdar: e.target.value.trim() });
 $('#testarVoz').onclick = () => { calar(); falarFrase('Olá! É assim que eu vou ler as minhas respostas para você.'); };
-$('#novaConversa').onclick = async () => { api.parar(); calar(); cfg = await api.novaConversa(); $('#mensagens').innerHTML = ''; $('#vazio').hidden = false; preencher(); mudar('pronto', 'Conversa nova'); };
 api.aoAviso(avisar);
 preencher();
+
+// ---------- lista de conversas ----------
+const app = $('.app');
+let conversasLista = [];
+const nomePasta = p => (p || '').split(/[\\/]/).filter(Boolean).pop() || p;
+function quando(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), hoje = new Date(), ontem = new Date(hoje - 864e5);
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === hoje.toDateString()) return `hoje, ${hora}`;
+  if (d.toDateString() === ontem.toDateString()) return `ontem, ${hora}`;
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) + `, ${hora}`;
+}
+function mostrarConversa(msgs) {
+  $('#mensagens').innerHTML = '';
+  for (const m of msgs) adicionar(m.quem, md(m.texto));
+  $('#vazio').hidden = msgs.length > 0;
+  $('#pastaAtual').textContent = nomePasta(cfg.projeto);
+}
+function desenharLista() {
+  const filtro = $('#busca').value.trim().toLowerCase();
+  const grupos = new Map();
+  for (const c of conversasLista) {
+    if (filtro && !c.titulo.toLowerCase().includes(filtro)) continue;
+    if (!grupos.has(c.projeto)) grupos.set(c.projeto, []);
+    grupos.get(c.projeto).push(c);
+  }
+  const alvo = $('#grupos'); alvo.innerHTML = '';
+  if (!grupos.size) { alvo.innerHTML = `<div class="lista-vazia">${filtro ? 'Nenhuma conversa com esse texto.' : 'As conversas aparecem aqui depois da primeira pergunta.'}</div>`; return; }
+  for (const [pasta, itens] of grupos) {
+    const t = document.createElement('div'); t.className = 'grupo-titulo'; t.title = pasta;
+    const nome = document.createElement('span'); nome.textContent = nomePasta(pasta);
+    const mais = document.createElement('button'); mais.textContent = '+'; mais.title = `Nova conversa em ${pasta}`;
+    mais.onclick = () => novaConversa(pasta);
+    t.append(nome, mais); alvo.append(t);
+    for (const c of itens) {
+      const b = document.createElement('button'); b.className = 'item' + (c.id === cfg.sessao ? ' atual' : ''); b.title = c.titulo;
+      const ti = document.createElement('span'); ti.className = 't'; ti.textContent = c.titulo;
+      const d = document.createElement('span'); d.className = 'd'; d.textContent = quando(c.atualizado);
+      const op = document.createElement('span'); op.className = 'mais'; op.textContent = '⋯'; op.setAttribute('role', 'button'); op.tabIndex = 0;
+      op.onclick = e => { e.stopPropagation(); menuDa(c, e.clientX, e.clientY); };
+      b.append(ti, d, op);
+      b.onclick = () => abrirConversa(c.id);
+      alvo.append(b);
+    }
+  }
+}
+async function atualizarLista() { conversasLista = await api.listarConversas(); desenharLista(); }
+async function abrirConversa(id) {
+  if (id === cfg.sessao) return fecharListaNoCelular();
+  api.parar(); calar();
+  const r = await api.abrirConversa(id);
+  if (!r) return avisar('Não achei essa conversa.');
+  cfg = r.config; preencher(); mostrarConversa(r.mensagens); desenharLista(); mudar('pronto', 'Continuando a conversa'); fecharListaNoCelular();
+}
+async function novaConversa(pasta) {
+  api.parar(); calar();
+  cfg = await api.novaConversa();
+  if (pasta && pasta !== cfg.projeto) cfg = await api.gravarConfig({ projeto: pasta });
+  preencher(); mostrarConversa([]); desenharLista(); mudar('pronto', `Conversa nova em ${nomePasta(cfg.projeto)}`); fecharListaNoCelular();
+}
+function menuDa(c, x, y) {
+  document.querySelector('.menu')?.remove();
+  const m = document.createElement('div'); m.className = 'menu';
+  const opcao = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = () => { m.remove(); fn(); }; m.append(b); };
+  opcao('Renomear', () => {
+    const item = [...document.querySelectorAll('.item')].find(i => i.title === c.titulo), alvo = item?.querySelector('.t');
+    if (!alvo) return;
+    const ent = document.createElement('input'); ent.className = 'busca'; ent.style.margin = '0'; ent.value = c.titulo;
+    alvo.replaceWith(ent); ent.focus(); ent.select();
+    const fim = async ok => { if (ok && ent.value.trim()) conversasLista = await api.renomearConversa(c.id, ent.value); desenharLista(); };
+    ent.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') fim(true); if (e.key === 'Escape') fim(false); };
+    ent.onclick = e => e.stopPropagation(); ent.onblur = () => fim(true);
+  });
+  opcao('Tirar da lista (o registro continua no Claude Code)', async () => {
+    conversasLista = await api.tirarConversa(c.id);
+    if (c.id === cfg.sessao) { cfg = await api.lerConfig(); mostrarConversa([]); }
+    desenharLista();
+  });
+  document.body.append(m);
+  m.style.left = Math.min(x, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = Math.min(y, innerHeight - m.offsetHeight - 8) + 'px';
+  setTimeout(() => addEventListener('click', () => m.remove(), { once: true }));
+}
+const celular = () => matchMedia('(max-width: 760px)').matches;
+function fecharListaNoCelular() { if (celular()) app.classList.add('sem-lista'); }
+function lembrarLista() { try { localStorage.setItem('listaRecolhida', app.classList.contains('sem-lista') ? '1' : '0'); } catch { /* sem memória */ } }
+$('#recolherLista').onclick = () => { app.classList.add('sem-lista'); lembrarLista(); };
+$('#mostrarLista').onclick = () => { app.classList.remove('sem-lista'); lembrarLista(); };
+try { if (celular() || localStorage.getItem('listaRecolhida') === '1') app.classList.add('sem-lista'); } catch { /* sem memória */ }
+$('#novaAqui').onclick = () => novaConversa(cfg.projeto);
+$('#novaEmPasta').onclick = async () => { const p = await api.escolherPasta(); if (p) novaConversa(p); };
+$('#busca').oninput = desenharLista;
+api.aoConversasMudarem(atualizarLista);
+
+mostrarConversa(await api.historico()); // continua de onde parou
+atualizarLista();

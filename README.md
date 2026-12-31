@@ -13,7 +13,7 @@ Fale com o [Claude Code](https://docs.claude.com/en/docs/claude-code) por voz, n
   - Thalita, Francisca e Antonio (Microsoft Edge, **na nuvem**: o texto da resposta vai para a Microsoft para virar áudio);
   - Dora, Alex e Santa (Kokoro, **no seu computador**).
 - **Sessões:** cada pergunta continua a mesma conversa do Claude Code. Dá para herdar o contexto de outra sessão pelo ID (ela não é alterada, a Conversa cria uma cópia) e escolher a pasta do projeto e o modelo.
-- **Ferramentas do Claude:** só leitura (`Read`, `Glob`, `Grep`, `WebSearch`, `WebFetch`). A Conversa não edita arquivos nem roda comandos.
+- **Ferramentas do Claude:** só leitura (`Read`, `Glob`, `Grep`, `WebSearch`, `WebFetch`). O modo não interativo do Claude Code não tem como mostrar pedido de permissão, então a Conversa entrega ao Claude só essas ferramentas: ele não edita arquivos nem roda comandos.
 
 ## Instalar
 

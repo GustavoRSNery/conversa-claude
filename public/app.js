@@ -58,7 +58,7 @@ async function prepararMic() {
 
 async function comecar() {
   if (estado === 'preparando' || gravando) return;
-  calar();
+  calar(); mudo = true; // o resto da resposta que ainda chega vira so texto, sem voz por cima de quem fala
   try { await prepararMic(); } catch (e) { avisar('Sem acesso ao microfone: ' + e.message); return; }
   await ctxMic.resume();
   blocos = []; gravando = true; mudar('ouvindo', cfg.modo === 'segurar' ? 'Solte para enviar' : 'Toque de novo para enviar');
@@ -97,7 +97,7 @@ addEventListener('keyup', e => { if (e.code === 'Space' && !digitando() && cfg.m
 api.aoAtalho(() => alternar()); // atalho global: o Windows só avisa quando aperta, então é sempre tocar para começar e parar
 
 // ---------- Claude ----------
-let bolha = null, bruto = '', pendente = '', emCodigo = false, ferramentas = null;
+let mudo = false, bolha = null, bruto = '', pendente = '', emCodigo = false, ferramentas = null;
 
 function adicionar(classe, html) {
   $('#vazio').hidden = true;
@@ -110,7 +110,7 @@ function perguntar(texto) {
   texto = texto.trim(); if (!texto) return;
   calar();
   adicionar('eu', md(texto));
-  bolha = null; bruto = ''; pendente = ''; emCodigo = false; ferramentas = null;
+  bolha = null; bruto = ''; pendente = ''; emCodigo = false; ferramentas = null; mudo = false;
   mudar('pensando');
   api.enviar(texto);
 }
@@ -123,7 +123,7 @@ api.aoFerramenta(nome => {
 api.aoTexto(pedaco => {
   if (!bolha) { bolha = adicionar('claude digitando', ''); }
   bruto += pedaco; bolha.innerHTML = md(bruto); rolar();
-  if (cfg.falar) { pendente += pedaco; separarFrases(false); }
+  if (cfg.falar && !mudo) { pendente += pedaco; separarFrases(false); }
 });
 function mostrarModelo(id) { // claude-opus-5-6 vira "Opus 5.6"
   const m = /^(?:claude-)?([a-z]+)(?:-(\d+)(?:-(\d{1,2})(?!\d))?)?/.exec(id || '');
@@ -133,7 +133,7 @@ api.aoFim(({ erro, sessao }) => {
   ferramentas?.remove(); ferramentas = null;
   if (bolha) bolha.classList.remove('digitando');
   if (erro) { adicionar('erro', esc(String(erro))); }
-  if (cfg.falar) separarFrases(true);
+  if (cfg.falar && !mudo) separarFrases(true);
   if (sessao) { cfg.sessao = sessao; $('#sessao').textContent = sessao; }
   if (estado === 'pensando') mudar(fila.length || tocando ? 'falando' : 'pronto');
 });

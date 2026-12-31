@@ -22,5 +22,7 @@ contextBridge.exposeInMainWorld('conversa', {
   aoFim: ouvir('claude:fim'),
   aoAtalho: ouvir('atalho'),
   aoAviso: ouvir('aviso'),
+  aoPermissao: ouvir('permissao'),
+  aoPermissaoRespondida: ouvir('permissao:respondida'),
   aoMotorCaiu: ouvir('motor:caiu'),
 });

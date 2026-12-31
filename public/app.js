@@ -264,7 +264,7 @@ function preencher() {
   document.querySelectorAll('input[name=modo]').forEach(r => { r.checked = r.value === cfg.modo; });
   $('#atalho').value = cfg.atalho; $('#envioAutomatico').checked = cfg.envioAutomatico; $('#falar').checked = cfg.falar;
   $('#voz').value = cfg.voz; $('#velocidade').value = cfg.velocidade; $('#velValor').textContent = String(cfg.velocidade).replace('.', ',') + '×';
-  $('#projeto').value = cfg.projeto; $('#vocabulario').value = cfg.vocabulario || ''; $('#modelo').value = cfg.modelo; $('#permissoes').value = cfg.permissoes || 'completo'; $('#herdar').value = cfg.herdar;
+  $('#projeto').value = cfg.projeto; $('#vocabulario').value = cfg.vocabulario || ''; $('#modelo').value = cfg.modelo; $('#permissoes').value = (['perguntar', 'auto', 'leitura'].includes(cfg.permissoes) ? cfg.permissoes : 'perguntar'); $('#herdar').value = cfg.herdar;
   $('#sessao').textContent = cfg.sessao || 'nova'; $('#kbdAtalho').textContent = cfg.atalho || 'nenhum';
 }
 async function salvar(parcial) { cfg = await api.gravarConfig(parcial); preencher(); if (estado === 'pronto') mudar('pronto'); }
@@ -283,6 +283,8 @@ $('#modelo').onchange = e => salvar({ modelo: e.target.value });
 $('#herdar').onchange = e => salvar({ herdar: e.target.value.trim() });
 $('#testarVoz').onclick = () => { calar(); falarFrase('Olá! É assim que eu vou ler as minhas respostas para você.'); };
 api.aoAviso(avisar);
+api.aoPermissao(acao => { mudar('pensando', `Aguardando sua permissão para ${acao}`); });
+api.aoPermissaoRespondida(ok => { if (estado === 'pensando') mudar('pensando', ok ? 'Permitido. O Claude continua' : 'Negado. O Claude vai seguir sem isso'); });
 preencher();
 
 // ---------- lista de conversas ----------

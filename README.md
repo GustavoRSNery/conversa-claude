@@ -13,7 +13,7 @@ Fale com o [Claude Code](https://docs.claude.com/en/docs/claude-code) por voz, n
   - Thalita, Francisca e Antonio (Microsoft Edge, **na nuvem**: o texto da resposta vai para a Microsoft para virar áudio);
   - Dora, Alex e Santa (Kokoro, **no seu computador**).
 - **Sessões:** cada pergunta continua a mesma conversa do Claude Code. Dá para herdar o contexto de outra sessão pelo ID (ela não é alterada, a Conversa cria uma cópia) e escolher a pasta do projeto e o modelo.
-- **Permissões:** em **Completo** (padrão), o Claude do app tem as mesmas ferramentas e conectores do terminal, no modo automático de permissões do Claude Code: o que o modo automático barra, ele pede por voz. Em **Só leitura**, recebe só `Read`, `Glob`, `Grep`, `WebSearch` e `WebFetch`, sem conectores.
+- **Permissões (Ajustes):** no padrão, o Claude lê, grava arquivos e roda comandos (Bash e PowerShell) sem perguntar; qualquer outra coisa (e-mail, Teams, outros conectores, agentes) abre um **alerta do Windows** com Permitir, Permitir sempre nesta conversa ou Negar. O alerta usa `--permission-prompt-tool` com um servidor MCP mínimo (`programa/permissao.mjs`). Também há o modo **Automático** (modo automático do Claude Code, sem alertas) e **Só leitura**.
 
 ## Instalar
 
@@ -31,6 +31,8 @@ npm run programa
 programa/    a janela (Electron)
   janela.mjs   abre a tela, sobe o motor de voz e roda o Claude Code (claude -p, stream-json)
   ponte.cjs    o que a tela pode chamar
+  permissao.mjs  servidor MCP que leva os pedidos de permissão ao alerta do app
+  conversas.mjs  lista de conversas e leitura do histórico
 public/      a tela: orbe, microfone, conversa e ajustes
 motor/       o motor de voz (Python), servidor só em 127.0.0.1 e protegido por token
   motor.py       /transcrever (Whisper) e /falar (Edge TTS ou Kokoro)

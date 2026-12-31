@@ -1,5 +1,6 @@
 // Conversa: janela própria (Electron), com o motor de voz (Python) e o Claude Code rodando por dentro.
-import { app, BrowserWindow, Menu, globalShortcut, ipcMain, nativeTheme, session, shell, dialog } from 'electron';
+import { app, BrowserWindow, Menu, Notification, globalShortcut, ipcMain, nativeTheme, session, shell, dialog } from 'electron';
+import http from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -19,17 +20,24 @@ const PY = path.join(os.homedir(), '.claude', 'voz', 'venv', 'Scripts', 'python.
 const CFG = path.join(app.getPath('userData'), 'config.json');
 const PADRAO = {
   modo: 'segurar', atalho: 'F9', voz: 'pt-BR-ThalitaMultilingualNeural', velocidade: 1.1, falar: true,
-  projeto: os.homedir(), modelo: '', vocabulario: 'Claude, Claude Code', sessao: '', herdar: '', envioAutomatico: true, conversas: [], permissoes: 'completo',
+  projeto: os.homedir(), modelo: '', vocabulario: 'Claude, Claude Code', sessao: '', herdar: '', envioAutomatico: true, conversas: [], permissoes: 'perguntar',
 };
 const PROMPT_VOZ = [
   'Esta conversa acontece por VOZ: o usuário fala (transcrito pelo Whisper, pode ter erros de reconhecimento) e a sua resposta é lida em voz alta.',
   'Responda em português do Brasil, de forma direta e falada: frases curtas, sem tabelas, sem blocos de código e sem listas longas, a menos que peçam.',
   'Nunca use travessão nem meia-risca; use hífen. Se a transcrição parecer estranha, interprete pelo contexto ou pergunte.',
 ].join(' ');
-const PROMPT_COMPLETO = 'Você tem as mesmas ferramentas e conectores do terminal. Não há janela de aprovação neste app: o que o modo automático barrar, explique em voz e peça confirmação falada; a confirmação falada do usuário vale como confirmação no chat.';
-const PROMPT_LEITURA = 'Neste modo você só pode ler arquivos e pesquisar na web. Se pedirem para criar, editar, rodar comandos ou enviar algo, diga que é preciso mudar Ajustes > Permissões para Completo.';
+const PROMPT_PERGUNTAR = 'Você lê e grava arquivos e roda comandos (Bash e PowerShell) livremente. Para qualquer outra ação, como e-mail, Teams, agenda e outros conectores, aparece um alerta na tela do Windows para o usuário aceitar ou negar: não peça confirmação por voz, só avise em uma frase que vai aparecer um alerta.';
+const PROMPT_AUTO = 'Você tem as mesmas ferramentas e conectores do terminal, no modo automático de permissões. O que o modo automático barrar, explique em voz e peça confirmação falada.';
+const PROMPT_LEITURA = 'Neste modo você só pode ler arquivos e pesquisar na web. Se pedirem para criar, editar, rodar comandos ou enviar algo, diga que é preciso mudar Ajustes > Permissões.';
 
 const FERRAMENTAS = ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
+// liberadas sem perguntar no modo "perguntar": ler, gravar e rodar comandos (pedido do usuário)
+const LIVRES = [...FERRAMENTAS, 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'TodoWrite', 'Bash', 'PowerShell', 'Skill'];
+const NOMES = { Bash: 'rodar um comando no Bash', PowerShell: 'rodar um comando no PowerShell', Write: 'gravar um arquivo', Edit: 'editar um arquivo', WebFetch: 'abrir uma página da web', Workflow: 'iniciar um workflow com vários agentes', Agent: 'iniciar um agente' };
+let portaPermissao = 0;
+const liberadasNaConversa = new Set(); // "Permitir sempre nesta conversa"
+
 let janela = null, motor = null, claude = null, porta = 0;
 const token = randomBytes(24).toString('hex');
 
@@ -66,13 +74,14 @@ async function iniciar() {
   ipcMain.handle('config:gravar', (_, c) => { const nova = { ...ler(), ...c }; gravar(nova); registrarAtalho(nova.atalho); return nova; });
   ipcMain.handle('claude:enviar', (_, texto) => perguntar(texto));
   ipcMain.handle('claude:parar', () => { claude?.kill(); claude = null; });
-  ipcMain.handle('conversa:nova', () => { const c = { ...ler(), sessao: '' }; gravar(c); return c; });
+  ipcMain.handle('conversa:nova', () => { liberadasNaConversa.clear(); const c = { ...ler(), sessao: '' }; gravar(c); return c; });
   ipcMain.handle('conversa:historico', () => { const c = ler(); return c.sessao ? conversas.mensagens(c.projeto, c.sessao) : []; });
   ipcMain.handle('conversas:listar', () => conversas.listar(ler().conversas));
   ipcMain.handle('conversas:abrir', (_, id) => {
     claude?.kill(); claude = null;
     const c = ler(), item = c.conversas.find(x => x.id === id);
     if (!item) return null;
+    liberadasNaConversa.clear();
     const nova = { ...c, sessao: id, projeto: item.projeto }; gravar(nova);
     return { config: nova, mensagens: conversas.mensagens(item.projeto, id) };
   });
@@ -80,6 +89,7 @@ async function iniciar() {
   ipcMain.handle('conversas:tirar', (_, id) => { const c = ler(); c.conversas = c.conversas.filter(i => i.id !== id); if (c.sessao === id) c.sessao = ''; gravar(c); return conversas.listar(c.conversas); });
   ipcMain.handle('pasta:escolher', async () => (await dialog.showOpenDialog(janela, { properties: ['openDirectory'] })).filePaths[0] || '');
 
+  portaPermissao = await servidorDePermissao();
   const inicial = ler();
   if (inicial.sessao && !inicial.conversas.some(x => x.id === inicial.sessao)) gravar({ ...inicial, conversas: conversas.registrar(inicial.conversas, { id: inicial.sessao, projeto: inicial.projeto }) });
   abrir();
@@ -111,11 +121,15 @@ function perguntar(texto) {
   claude?.kill();
   const c = ler();
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-    '--append-system-prompt', PROMPT_VOZ + ' ' + (c.permissoes === 'leitura' ? PROMPT_LEITURA : PROMPT_COMPLETO)];
-  // modo -p não tem como mostrar pedido de permissão na tela
+    '--append-system-prompt', PROMPT_VOZ + ' ' + ({ leitura: PROMPT_LEITURA, auto: PROMPT_AUTO }[c.permissoes] || PROMPT_PERGUNTAR)];
+  // modo -p não tem tela de aprovação própria: no modo "perguntar", quem pergunta é o app (alerta do Windows)
   if (c.permissoes === 'leitura') args.push('--tools', ...FERRAMENTAS, '--allowedTools', ...FERRAMENTAS,
     '--strict-mcp-config', '--settings', JSON.stringify({ disableClaudeAiConnectors: true }));
-  else args.push('--permission-mode', 'auto'); // completo: o mesmo modo automático do terminal, com todos os conectores
+  else if (c.permissoes === 'auto') args.push('--permission-mode', 'auto');
+  else args.push('--permission-mode', 'acceptEdits', '--allowedTools', ...LIVRES,
+    '--mcp-config', JSON.stringify({ mcpServers: { conversa: { type: 'stdio', command: process.execPath, args: [path.join(AQUI, 'permissao.mjs')],
+      env: { ELECTRON_RUN_AS_NODE: '1', CONVERSA_PORTA: String(portaPermissao), CONVERSA_TOKEN: token } } } }),
+    '--permission-prompt-tool', 'mcp__conversa__aprovar');
   if (c.sessao) args.push('--resume', c.sessao);
   else if (c.herdar) args.push('--resume', c.herdar, '--fork-session'); // herda o contexto de outra conversa sem mexer nela
   if (c.modelo) args.push('--model', c.modelo);
@@ -143,3 +157,47 @@ function perguntar(texto) {
   return true;
 }
 
+
+// ---------- alerta de permissão ----------
+function resumo(nome, entrada = {}) {
+  if (entrada.command) return entrada.command;
+  if (entrada.file_path) return entrada.file_path;
+  if (entrada.url) return entrada.url;
+  const t = JSON.stringify(entrada, null, 1);
+  return t.length > 700 ? t.slice(0, 700) + '...' : t;
+}
+function nomeAmigavel(nome) {
+  if (NOMES[nome]) return NOMES[nome];
+  const m = /^mcp__(.+?)__(.+)$/.exec(nome);
+  return m ? `usar "${m[2].replace(/_/g, ' ')}" do conector ${m[1].replace(/^claude_ai_/, '').replace(/_/g, ' ')}` : `usar a ferramenta ${nome}`;
+}
+async function pedirPermissao({ tool_name: nome, input: entrada }) {
+  if (liberadasNaConversa.has(nome)) return { permitir: true };
+  if (!janela) return { permitir: false, motivo: 'A janela do app está fechada.' };
+  if (janela.isMinimized()) janela.restore();
+  janela.show(); janela.focus(); janela.flashFrame(true);
+  const acao = nomeAmigavel(nome);
+  if (Notification.isSupported()) new Notification({ title: 'Conversa: o Claude pede permissão', body: `Quer ${acao}. Responda no alerta.` }).show();
+  enviar('permissao', acao);
+  const { response } = await dialog.showMessageBox(janela, {
+    type: 'question', title: 'Permissão', noLink: true, defaultId: 0, cancelId: 2,
+    buttons: ['Permitir', 'Permitir sempre nesta conversa', 'Negar'],
+    message: `O Claude quer ${acao}.`, detail: resumo(nome, entrada),
+  });
+  janela.flashFrame(false);
+  enviar('permissao:respondida', response !== 2);
+  if (response === 1) liberadasNaConversa.add(nome);
+  return response === 2 ? { permitir: false, motivo: 'O usuário negou no alerta da tela.' } : { permitir: true };
+}
+async function servidorDePermissao() {
+  let p = 4890; while (!await livre(p)) p++;
+  http.createServer((q, r) => {
+    if (q.method !== 'POST' || q.url !== '/permissao' || q.headers['x-token'] !== token) { r.writeHead(403).end(); return; }
+    let corpo = ''; q.on('data', d => { corpo += d; });
+    q.on('end', async () => {
+      let resposta; try { resposta = await pedirPermissao(JSON.parse(corpo)); } catch (e) { resposta = { permitir: false, motivo: e.message }; }
+      r.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(resposta));
+    });
+  }).listen(p, '127.0.0.1');
+  return p;
+}

@@ -19,14 +19,15 @@ const PY = path.join(os.homedir(), '.claude', 'voz', 'venv', 'Scripts', 'python.
 const CFG = path.join(app.getPath('userData'), 'config.json');
 const PADRAO = {
   modo: 'segurar', atalho: 'F9', voz: 'pt-BR-ThalitaMultilingualNeural', velocidade: 1.1, falar: true,
-  projeto: os.homedir(), modelo: '', vocabulario: 'Claude, Claude Code', sessao: '', herdar: '', envioAutomatico: true, conversas: [],
+  projeto: os.homedir(), modelo: '', vocabulario: 'Claude, Claude Code', sessao: '', herdar: '', envioAutomatico: true, conversas: [], permissoes: 'completo',
 };
 const PROMPT_VOZ = [
   'Esta conversa acontece por VOZ: o usuário fala (transcrito pelo Whisper, pode ter erros de reconhecimento) e a sua resposta é lida em voz alta.',
   'Responda em português do Brasil, de forma direta e falada: frases curtas, sem tabelas, sem blocos de código e sem listas longas, a menos que peçam.',
   'Nunca use travessão nem meia-risca; use hífen. Se a transcrição parecer estranha, interprete pelo contexto ou pergunte.',
-  'Neste app você só pode ler arquivos e pesquisar na web. Se o usuário pedir para criar, editar, rodar comandos ou enviar algo, diga que isso precisa ser feito no terminal do Claude Code.',
 ].join(' ');
+const PROMPT_COMPLETO = 'Você tem as mesmas ferramentas e conectores do terminal. Não há janela de aprovação neste app: o que o modo automático barrar, explique em voz e peça confirmação falada; a confirmação falada do usuário vale como confirmação no chat.';
+const PROMPT_LEITURA = 'Neste modo você só pode ler arquivos e pesquisar na web. Se pedirem para criar, editar, rodar comandos ou enviar algo, diga que é preciso mudar Ajustes > Permissões para Completo.';
 
 const FERRAMENTAS = ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
 let janela = null, motor = null, claude = null, porta = 0;
@@ -110,11 +111,11 @@ function perguntar(texto) {
   claude?.kill();
   const c = ler();
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-    '--append-system-prompt', PROMPT_VOZ,
-    // modo -p não tem como mostrar pedido de permissão: o Claude só recebe ferramentas de leitura, liberadas
-    '--tools', ...FERRAMENTAS, '--allowedTools', ...FERRAMENTAS,
-    // sem conectores (e-mail, Teams, agenda): por voz, nada sai em nome do usuário
-    '--strict-mcp-config', '--settings', JSON.stringify({ disableClaudeAiConnectors: true })];
+    '--append-system-prompt', PROMPT_VOZ + ' ' + (c.permissoes === 'leitura' ? PROMPT_LEITURA : PROMPT_COMPLETO)];
+  // modo -p não tem como mostrar pedido de permissão na tela
+  if (c.permissoes === 'leitura') args.push('--tools', ...FERRAMENTAS, '--allowedTools', ...FERRAMENTAS,
+    '--strict-mcp-config', '--settings', JSON.stringify({ disableClaudeAiConnectors: true }));
+  else args.push('--permission-mode', 'auto'); // completo: o mesmo modo automático do terminal, com todos os conectores
   if (c.sessao) args.push('--resume', c.sessao);
   else if (c.herdar) args.push('--resume', c.herdar, '--fork-session'); // herda o contexto de outra conversa sem mexer nela
   if (c.modelo) args.push('--model', c.modelo);

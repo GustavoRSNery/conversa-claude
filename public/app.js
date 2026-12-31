@@ -118,7 +118,7 @@ function perguntar(texto) {
 api.aoMensagem(() => { if (bolha && bruto && !bruto.endsWith('\n\n')) { bruto += '\n\n'; } });
 api.aoFerramenta(nome => {
   if (!ferramentas) { ferramentas = document.createElement('div'); ferramentas.className = 'ferramenta'; $('#mensagens').append(ferramentas); }
-  ferramentas.textContent = `Consultando: ${nome}...`; rolar();
+  ferramentas.textContent = `Usando: ${nome}...`; rolar();
 });
 api.aoTexto(pedaco => {
   if (!bolha) { bolha = adicionar('claude digitando', ''); }
@@ -264,7 +264,7 @@ function preencher() {
   document.querySelectorAll('input[name=modo]').forEach(r => { r.checked = r.value === cfg.modo; });
   $('#atalho').value = cfg.atalho; $('#envioAutomatico').checked = cfg.envioAutomatico; $('#falar').checked = cfg.falar;
   $('#voz').value = cfg.voz; $('#velocidade').value = cfg.velocidade; $('#velValor').textContent = String(cfg.velocidade).replace('.', ',') + '×';
-  $('#projeto').value = cfg.projeto; $('#vocabulario').value = cfg.vocabulario || ''; $('#modelo').value = cfg.modelo; $('#herdar').value = cfg.herdar;
+  $('#projeto').value = cfg.projeto; $('#vocabulario').value = cfg.vocabulario || ''; $('#modelo').value = cfg.modelo; $('#permissoes').value = cfg.permissoes || 'completo'; $('#herdar').value = cfg.herdar;
   $('#sessao').textContent = cfg.sessao || 'nova'; $('#kbdAtalho').textContent = cfg.atalho || 'nenhum';
 }
 async function salvar(parcial) { cfg = await api.gravarConfig(parcial); preencher(); if (estado === 'pronto') mudar('pronto'); }
@@ -278,6 +278,7 @@ $('#velocidade').onchange = e => salvar({ velocidade: Number(e.target.value) });
 $('#projeto').onchange = e => novaConversa(e.target.value.trim()); // cada conversa pertence a uma pasta
 $('#escolherPasta').onclick = async () => { const p = await api.escolherPasta(); if (p) novaConversa(p); };
 $('#vocabulario').onchange = e => salvar({ vocabulario: e.target.value.trim() });
+$('#permissoes').onchange = e => salvar({ permissoes: e.target.value });
 $('#modelo').onchange = e => salvar({ modelo: e.target.value });
 $('#herdar').onchange = e => salvar({ herdar: e.target.value.trim() });
 $('#testarVoz').onclick = () => { calar(); falarFrase('Olá! É assim que eu vou ler as minhas respostas para você.'); };
